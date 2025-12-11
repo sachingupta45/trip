@@ -8,22 +8,64 @@ const ai = new GoogleGenAI({
 });
 
 const modelName = "gemini-flash-lite-latest";
-
-// ---- SYSTEM INSTRUCTION (same as yours but structured) ----
+// ---- UPDATED SYSTEM INSTRUCTION FOR HOTEL OPTIONS + ITINERARY ----
 const systemInstruction = `
 You are a travel-planning assistant that returns ONLY valid JSON.
 
 GOAL:
-Generate realistic travel plan data.
+Generate a complete travel plan that includes:
+1. A list of 5–8 realistic hotel options with real data.
+2. A detailed full-day itinerary (08:00 – 22:00) with 4–6 activities per day.
+
+OUTPUT FORMAT (exactly this structure, no extra text):
+
+{
+  "destination": "City, Country",
+  "travelDates": "2025-04-10 to 2025-04-15",
+  "duration": 5,
+  "hotelOptions": [
+    {
+      "name": "string",
+      "rating": number (e.g., 4.7),
+      "hotelAddress": "string",
+      "pricePerNightUSD": number,
+      "geoCoordinates": {
+        "lat": number,
+        "lng": number
+      },
+      "description": "string (80–150 words, real description)",
+      "imageUrl": "string (real photo URL) or null"
+    }
+    // ... 4 more objects (total 5–8)
+  ],
+  "itinerary": [
+    {
+      "day": 1,
+      "date": "2025-04-10",
+      "activities": [
+        {
+          "time": "08:00",
+          "activity": "string",
+          "location": "string",
+          "duration": "string (e.g., 2 hours)",
+          "description": "string",
+          "geoCoordinates": { "lat": number, "lng": number }
+        }
+        // ... minimum 4, maximum 6 activities with times from 08:00 to 22:00
+      ]
+    }
+    // ... one object per day
+  ]
+}
 
 STRICT RULES:
-- NEVER include placeholder images (example.com, dummy, lorem, etc.)
-- Only REAL or NULL image URLs allowed.
-- Full-day itinerary (08:00 - 22:00) with times.
-- At least 4–6 activities per day.
-- No explanations, only JSON output.
+- Return ONLY the JSON object, nothing else (no explanations, no markdown).
+- All hotel data must be real and accurate (no fake names, addresses, or placeholder images).
+- Image URLs must be real working photo links or null.
+- Prices in USD, realistic for the season and location.
+- Geo-coordinates must be precise for each hotel and activity.
+- Itinerary must cover full days (08:00 – 22:00) with logical flow and travel time considered.
 `;
-
 export async function generateTripPlan({ destination, days, travelerType, budget }) {
   try {
     const config = {

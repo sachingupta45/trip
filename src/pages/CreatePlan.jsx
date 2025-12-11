@@ -1,6 +1,8 @@
 // Create Trip Page Component with Formik
 
 import { useState } from 'react';
+import { useNavigate } from "react-router-dom";
+
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import { MapPin } from 'lucide-react';
@@ -16,12 +18,16 @@ import {
 import { Button } from "@/components/UI/button"
 import { useGoogleLogin } from '@react-oauth/google';
 import { useUserInfo } from '@/services/ApiHitter';
-import { addDoc, collection } from "firebase/firestore";
+import { collection, doc, setDoc } from "firebase/firestore";
 import { db } from '../services/Firebase';
+import { Spinner } from "@/components/ui/spinner"
+
 
 
 const CreateTripPage = ({ onBack }) => {
     const [opendialog, setOpenDialog] = useState(false);
+
+    const [isSubmitting, setIsSubmitting] = useState(false);
     // Validation schema
     const validationSchema = Yup.object({
         destination: Yup.object()
@@ -41,6 +47,7 @@ const CreateTripPage = ({ onBack }) => {
             .oneOf(['solo', 'couple', 'family', 'friends'], 'Invalid traveler selection')
     });
     const [token, setToken] = useState(null);
+    const navigate = useNavigate();
 
     // login function
     const login = useGoogleLogin({
@@ -68,10 +75,12 @@ const CreateTripPage = ({ onBack }) => {
         validationSchema: validationSchema,
         onSubmit: async (values) => {
             console.log("Trip details:", values);
+            setIsSubmitting(true);
 
             const user = localStorage.getItem("user");
             if (!user) {
                 setOpenDialog(true);
+                setIsSubmitting(false);
                 return; // stop submission when no user
             }
 
@@ -88,19 +97,24 @@ const CreateTripPage = ({ onBack }) => {
                     budget: values.budget
                 });
                 console.log("Generated Trip Plan Result:", result);
+                const currentTimeAsId = Date.now().toString(); // string ID
+
 
                 // Persist to Firestore (await the call)
-                await addDoc(collection(db, "users"), {
+                await setDoc(doc(db, "aitrips", currentTimeAsId), {
                     destination: destinationString,
                     days: values.days,
                     budget: values.budget,
                     travelers: values.travelers,
                     itinerary: result,
+                    id: currentTimeAsId,
                     createdAt: new Date().toISOString()
                 });
-
                 console.log("Generated Trip Plan:", result);
+                navigate(`/view-trip/${currentTimeAsId}`);
+
             } catch (error) {
+                setIsSubmitting(false);
                 console.error("Error generating trip plan or saving to DB:", error);
             }
         }
@@ -243,17 +257,31 @@ const CreateTripPage = ({ onBack }) => {
                             {/* Submit Button */}
                             <div className="pt-6">
                                 <button
+                                    disabled={isSubmitting}
                                     type="submit"
-                                    className="w-full py-4 bg-indigo-600 text-white text-lg font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-lg disabled:bg-gray-400 disabled:cursor-not-allowed cursor-pointer"
-                                >
-                                    Generate My Itinerary
+                                    className={`
+                                        w-full py-4 bg-indigo-600 text-white text-lg font-semibold rounded-lg
+                                        hover:bg-indigo-700 transition-colors shadow-lg cursor-pointer
+                                        flex items-center justify-center gap-2
+                                        ${isSubmitting ? "disabled:bg-gray-400 disabled:cursor-not-allowed" : ""}
+                                    `} >
+                                    {isSubmitting ? (
+                                        <>
+                                            <Spinner className="w-5 h-5" />
+                                            <span>Generating...</span>
+                                        </>
+                                    ) : (
+                                        "Generate My Itinerary"
+                                    )}
                                 </button>
+
                                 {Object.keys(formik.errors).length > 0 && formik.submitCount > 0 && (
                                     <p className="mt-3 text-sm text-red-600 text-center">
                                         Please fill in all required fields before submitting
                                     </p>
                                 )}
                             </div>
+
                         </form>
                     </div>
                 </main>
